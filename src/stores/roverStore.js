@@ -126,7 +126,7 @@ export const useRoverStore = defineStore('rover', () => {
 
     const { tx, ty } = base.getCorePosition()
     const ok = _deploy(rover, node, tx, ty)
-    if (ok) game.notify(`${rover.name} göreve çıktı → ${node.type}`, 'info')
+    if (ok) game.notify(`${rover.name} göreve çıktı → ${node.type}`, 'info', 4000, { sound: 'rover.deploy' })
     return ok
   }
 
@@ -137,7 +137,7 @@ export const useRoverStore = defineStore('rover', () => {
     const rover = rovers.value.find(r => r.id === roverId)
     if (!rover) return
     _recall(rover)
-    useGameStore().notify(`${rover.name} geri çağrıldı.`, 'info')
+    useGameStore().notify(`${rover.name} geri çağrıldı.`, 'info', 4000, { sound: 'rover.recall' })
   }
 
   /**
@@ -245,15 +245,21 @@ export const useRoverStore = defineStore('rover', () => {
           const summary = Object.entries(result.resources)
             .map(([t, a]) => `${Math.round(a)} ${t.replace('_', ' ')}`)
             .join(', ')
-          game.notify(`${rover.name} döndü → ${summary}`, 'success')
+          game.notify(`${rover.name} döndü → ${summary}`, 'success', 4000, { sound: 'rover.collect' })
         }
         if (storageFull) {
-          game.notify('Depo dolu! Kaynaklar alınamadı.', 'warning')
+          game.notify('Depo dolu! Kaynaklar alınamadı.', 'warning', 4000,
+            { sound: 'storage.full', speak: 'Depo kapasitesi doldu.' })
         }
       }
 
       if (result.event) {
-        game.notify(result.event.message, result.event.type)
+        const destroyed = rover.status === ROVER_STATUS.DESTROYED
+        game.notify(result.event.message, result.event.type, 4000, {
+          sound: result.event.id === 'extra_find' ? 'rover.collect'
+               : destroyed ? 'rover.destroy' : 'rover.damage',
+          speak: destroyed ? `${rover.name} kaybedildi.` : false,
+        })
       }
     }
   }

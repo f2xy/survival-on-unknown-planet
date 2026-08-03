@@ -33,6 +33,8 @@ import { InputHandler } from '@/game/engine/InputHandler.js'
 import { cameraState } from '@/game/engine/CameraState.js'
 import { ROVER_STATUS } from '@/game/systems/RoverSystem.js'
 import { useUiStore, PANEL } from '@/stores/uiStore.js'
+import { music } from '@/game/audio/AmbientMusic.js'
+import { sfx }   from '@/game/audio/Sfx.js'
 
 const canvas      = ref(null)
 const gameStore   = useGameStore()
@@ -50,6 +52,9 @@ let saveInterval = null
 // Hover durumu (reaktif değil — her frame güncellenir)
 let hoveredBuildingId = null
 let hoveredNodeId     = null
+
+const POWER_ALARM_SEC = 12
+let alarmTimer = 0
 
 // İmleç ve zoom göstergesi
 const cursorStyle = ref('default')
@@ -121,6 +126,14 @@ function update(delta) {
 
   // Gece/gündüz
   worldStore.updateTime(delta)
+  music.setDarkness(worldStore.darknessLevel)
+
+  // Güç açığı alarmı — sürekli ötmemesi için aralıklı
+  alarmTimer += delta
+  if (alarmTimer >= POWER_ALARM_SEC) {
+    alarmTimer = 0
+    if (baseStore.powerBalance - roverStore.totalPowerDraw < 0) sfx('power.alarm', 0)
+  }
 
   // Deploy modu: tıklamayı kontrol et
   if (gameStore.isDeploy) {

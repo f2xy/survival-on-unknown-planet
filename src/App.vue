@@ -21,13 +21,35 @@
 </template>
 
 <script setup>
-import { useGameStore } from '@/stores/gameStore.js'
+import { onMounted, onUnmounted } from 'vue'
+import { useGameStore }  from '@/stores/gameStore.js'
+import { useAudioStore } from '@/stores/audioStore.js'
 import MainMenu   from '@/components/ui/MainMenu.vue'
 import GameCanvas from '@/components/game/GameCanvas.vue'
 import GameHUD    from '@/components/game/GameHUD.vue'
 import GameDialog from '@/components/game/GameDialog.vue'
 
-const gameStore = useGameStore()
+const gameStore  = useGameStore()
+const audioStore = useAudioStore()
+
+// Tarayıcı, kullanıcı etkileşimi olmadan ses çalmaya izin vermez.
+// Yakalama fazında dinlenir ki menü tıklamasının kendi sesi de duyulsun.
+function unlockAudio() {
+  // unlock() resume'u kendi bekletiyor; tek çağrı yeterli
+  audioStore.unlock()
+  window.removeEventListener('pointerdown', unlockAudio, true)
+  window.removeEventListener('keydown', unlockAudio, true)
+}
+
+onMounted(() => {
+  window.addEventListener('pointerdown', unlockAudio, true)
+  window.addEventListener('keydown', unlockAudio, true)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('pointerdown', unlockAudio, true)
+  window.removeEventListener('keydown', unlockAudio, true)
+})
 </script>
 
 <style scoped>

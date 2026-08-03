@@ -10,6 +10,9 @@
     <transition name="tray-down">
       <ResourcePanel v-if="ui.isOpen(PANEL.RESOURCE)" />
     </transition>
+    <transition name="tray-down">
+      <AudioPanel v-if="ui.isOpen(PANEL.AUDIO)" />
+    </transition>
 
     <!-- Alt bardan açılan eylem tepsileri -->
     <transition name="tray-up">
@@ -48,6 +51,7 @@ import TopBar        from '@/components/hud/TopBar.vue'
 import BottomBar     from '@/components/hud/BottomBar.vue'
 import SystemPanel   from '@/components/hud/panels/SystemPanel.vue'
 import ResourcePanel from '@/components/hud/panels/ResourcePanel.vue'
+import AudioPanel    from '@/components/hud/panels/AudioPanel.vue'
 import BuildTray     from '@/components/hud/panels/BuildTray.vue'
 import BasePanel     from '@/components/hud/panels/BasePanel.vue'
 import RoverTray     from '@/components/hud/panels/RoverTray.vue'

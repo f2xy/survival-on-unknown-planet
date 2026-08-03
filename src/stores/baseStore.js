@@ -128,7 +128,10 @@ export const useBaseStore = defineStore('base', () => {
     for (const [item, qty] of Object.entries(cost)) inventory.remove(item, qty)
 
     comp.repaired = true
-    game.notify('Ana Bilgisayar tamir edildi! Roverlar otonom moda geçiyor...', 'success')
+    game.notify('Ana Bilgisayar tamir edildi! Roverlar otonom moda geçiyor...', 'success', 5000, {
+      sound: 'computer.repair',
+      speak: 'Ana bilgisayar çevrimiçi. Rover filosu otonom moda geçiyor.',
+    })
     return true
   }
 
@@ -168,6 +171,10 @@ export const useBaseStore = defineStore('base', () => {
     for (const b of buildings.value) {
       if (b.constructProgress < 100) {
         b.constructProgress = Math.min(100, b.constructProgress + BUILD_RATE * delta)
+        if (b.constructProgress >= 100) {
+          useGameStore().notify(`${BUILDING_TYPES[b.type]?.name ?? b.type} tamamlandı.`,
+            'success', 3500, { sound: 'build.complete' })
+        }
       }
     }
   }

@@ -66,6 +66,15 @@
         <span class="hud-icon-btn__label">Yıldız</span>
       </button>
 
+      <button
+        class="hud-icon-btn"
+        :class="{ 'hud-icon-btn--active': ui.isOpen(PANEL.AUDIO) }"
+        @click="ui.toggle(PANEL.AUDIO)"
+      >
+        <span class="hud-icon-btn__glyph">{{ audioStore.muted ? '🔇' : '🔊' }}</span>
+        <span class="hud-icon-btn__label">Ses</span>
+      </button>
+
       <div class="hud-bar__sep" />
 
       <button class="hud-icon-btn" @click="gameStore.saveGame()">
@@ -87,6 +96,7 @@ import { useBaseStore }      from '@/stores/baseStore.js'
 import { useRoverStore }     from '@/stores/roverStore.js'
 import { useInventoryStore } from '@/stores/inventoryStore.js'
 import { useGameStore }      from '@/stores/gameStore.js'
+import { useAudioStore }     from '@/stores/audioStore.js'
 import { useUiStore, PANEL } from '@/stores/uiStore.js'
 import ResourceStrip from '@/components/hud/ResourceStrip.vue'
 import HudGauge      from '@/components/hud/HudGauge.vue'
@@ -96,6 +106,7 @@ const baseStore      = useBaseStore()
 const roverStore     = useRoverStore()
 const inventoryStore = useInventoryStore()
 const gameStore      = useGameStore()
+const audioStore     = useAudioStore()
 const ui             = useUiStore()
 
 const tab = defineModel('tab', { default: 'planet' })

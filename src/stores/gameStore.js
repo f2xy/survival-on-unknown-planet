@@ -4,8 +4,11 @@ import { useWorldStore }     from './worldStore.js'
 import { useInventoryStore } from './inventoryStore.js'
 import { useBaseStore }      from './baseStore.js'
 import { useRoverStore }     from './roverStore.js'
+import { useAudioStore }     from './audioStore.js'
 import { SaveSystem }        from '@/game/utils/SaveSystem.js'
 import { STARTING_INVENTORY } from '@/data/balance.js'
+import { sfx }               from '@/game/audio/Sfx.js'
+import { voice, planetBriefing } from '@/game/audio/Voice.js'
 
 export const GAME_STATE = {
   MENU:    'menu',
@@ -48,8 +51,13 @@ export const useGameStore = defineStore('game', () => {
     rovers.addFreeRover()
 
     state.value = GAME_STATE.PLAYING
+
+    const audio = useAudioStore()
+    audio.startMusic(world.planet)
+    voice.say(planetBriefing(world.planet), { force: true })
+
     notify('Kurtarma kapsülü aktif — Ana Bilgisayar hasarlı!', 'warning')
-    notify('İlk görev: Bilgisayarı tamir et → roverlar otonom moda geçer.', 'info')
+    notify('İlk görev: Bilgisayarı tamir et → roverlar otonom moda geçer.', 'info', 4000, { sound: null })
 
     // Gezegen bildirimini göster
     const p = world.planet
@@ -60,6 +68,7 @@ export const useGameStore = defineStore('game', () => {
         `Gezegen: ${p.name} | ${p.star.name} | ${p.orbit.distanceAU} AU${radWarn}${atmWarn}`,
         p.radiation.drainMult >= 3.5 || p.atmosphere.toxicDamage ? 'warning' : 'info',
         6000,
+        { sound: null },
       )
     }
   }
@@ -80,7 +89,11 @@ export const useGameStore = defineStore('game', () => {
     survivedDays.value = data.survivedDays ?? 0
 
     state.value = GAME_STATE.PLAYING
-    notify('Üs yeniden aktif edildi.', 'success')
+
+    const audio = useAudioStore()
+    audio.startMusic(world.planet)
+
+    notify('Üs yeniden aktif edildi.', 'success', 4000, { speak: 'Üs yeniden aktif edildi.' })
     return true
   }
 
@@ -123,12 +136,23 @@ export const useGameStore = defineStore('game', () => {
     state.value = GAME_STATE.PLAYING
   }
 
-  function returnToMenu() { state.value = GAME_STATE.MENU }
+  function returnToMenu() {
+    useAudioStore().stopMusic()
+    state.value = GAME_STATE.MENU
+  }
 
-  function notify(msg, type = 'info', ttl = 4000) {
+  /**
+   * @param {object} [opts]
+   *   sound — çalınacak efekt adı; null verilirse ses çalınmaz
+   *   speak — true ise mesaj, string ise o metin seslendirilir
+   */
+  function notify(msg, type = 'info', ttl = 4000, opts = {}) {
     const id = ++_notifId
     notifications.value.push({ id, msg, type, ttl })
     setTimeout(() => { notifications.value = notifications.value.filter(n => n.id !== id) }, ttl)
+
+    if (opts.sound !== null) sfx(opts.sound ?? `notify.${type}`, 120)
+    if (opts.speak) voice.say(typeof opts.speak === 'string' ? opts.speak : msg)
   }
 
   return {

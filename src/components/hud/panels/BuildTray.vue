@@ -97,19 +97,19 @@ function findSpot(type) {
 
 function place(type) {
   if (!afford.value[type]) {
-    gameStore.notify('Yetersiz kaynak.', 'error')
+    gameStore.notify('Yetersiz kaynak.', 'error', 4000, { sound: 'ui.deny' })
     return
   }
   const def = BUILDING_TYPES[type]
   const spot = findSpot(type)
   if (!spot) {
-    gameStore.notify('Uygun yerleşim alanı bulunamadı.', 'error')
+    gameStore.notify('Uygun yerleşim alanı bulunamadı.', 'error', 4000, { sound: 'ui.deny' })
     return
   }
 
   for (const [item, qty] of Object.entries(def.buildCost)) inventory.remove(item, qty)
   baseStore.placeBuilding(type, spot.tx, spot.ty)
-  gameStore.notify(`${def.name} inşası başladı!`, 'success')
+  gameStore.notify(`${def.name} inşası başladı!`, 'success', 4000, { sound: 'build.place' })
 }
 </script>
 
