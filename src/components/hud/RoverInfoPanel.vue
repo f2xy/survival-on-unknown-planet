@@ -161,12 +161,13 @@ const canAffordUpgrade = computed(() => {
 <style scoped>
 .rover-info-panel {
   position: absolute;
-  top: 12px;
-  right: 228px;
+  top: 58px;
+  left: 12px;
   min-width: 210px;
   max-width: 240px;
-  max-height: calc(100vh - 80px);
+  max-height: calc(100vh - 190px);
   overflow-y: auto;
+  overflow-x: hidden;
   z-index: 100;
   pointer-events: all;
 }

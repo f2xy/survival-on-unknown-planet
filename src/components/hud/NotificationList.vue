@@ -15,7 +15,7 @@ const gameStore = useGameStore()
 
 <style scoped>
 .notif-container {
-  position: absolute; bottom: 60px; right: 12px;
+  position: absolute; bottom: 70px; right: 12px; z-index: 40;
   display: flex; flex-direction: column; gap: 4px;
   pointer-events: none;
 }

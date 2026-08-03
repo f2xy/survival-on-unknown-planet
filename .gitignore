@@ -2,3 +2,10 @@ node_modules/
 dist/
 .DS_Store
 *.local
+
+# IDE
+.idea/
+.vscode/
+
+# Claude Code — makineye özel ayarlar (memory paylaşılır)
+.claude/settings.local.json

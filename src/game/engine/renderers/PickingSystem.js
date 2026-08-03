@@ -6,6 +6,7 @@
 import { ISO } from '../../utils/IsometricUtils.js'
 import { BUILDING_TYPES } from '@/data/buildings.js'
 import { isoFootprint } from './BuildingRenderer.js'
+import { tileElevAt } from './TerrainBaker.js'
 
 const hw = ISO.TILE_W / 2
 
@@ -13,11 +14,11 @@ export class PickingSystem {
   constructor() {}
 
   /** Belirli ekran koordinatında kaynak düğümü bul */
-  findNodeAtScreen(sx, sy, nodes, camera, threshold = 18) {
+  findNodeAtScreen(sx, sy, nodes, camera, threshold = 18, map = null) {
     for (const node of nodes) {
       if (node.remaining <= 0) continue
       const sc = ISO.toScreen(node.tx, node.ty, camera.x, camera.y)
-      const dx = sx - sc.x, dy = sy - sc.y
+      const dx = sx - sc.x, dy = sy - (sc.y - tileElevAt(map, node.tx, node.ty))
       if (dx*dx + dy*dy <= threshold*threshold) return node
     }
     return null

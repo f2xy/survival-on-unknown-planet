@@ -193,8 +193,8 @@ html, body {
   z-index: 9998;
   background: radial-gradient(
     ellipse at center,
-    transparent 55%,
-    rgba(0, 5, 15, 0.75) 100%
+    transparent 62%,
+    rgba(0, 5, 15, 0.5) 100%
   );
 }
 
@@ -392,6 +392,220 @@ html, body {
   justify-content: flex-end;
   background: linear-gradient(90deg, transparent, var(--cyan-faint));
 }
+
+/* ═══════════════════════════════════════════════
+   HUD CHROME — üst/alt bar ve açılır tepsiler
+   ═══════════════════════════════════════════════ */
+
+.hud-bar {
+  position: absolute;
+  left: 0; right: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  /* Sürekli görünür oldukları için backdrop-filter kullanılmaz — altındaki
+     canvas her karede değiştiğinden blur kare başına yeniden hesaplanır. */
+  background: linear-gradient(180deg, rgba(2,16,28,0.97), rgba(2,12,22,0.90));
+  pointer-events: all;
+  z-index: 20;
+}
+
+.hud-bar--top {
+  top: 0;
+  height: 46px;
+  border-bottom: 1px solid var(--border);
+  box-shadow: 0 6px 18px rgba(0,0,0,0.35);
+}
+
+.hud-bar--bottom {
+  bottom: 0;
+  height: 58px;
+  border-top: 1px solid var(--border);
+  box-shadow: 0 -6px 18px rgba(0,0,0,0.35);
+}
+
+.hud-bar__spacer { flex: 1; }
+
+.hud-bar__group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hud-bar__sep {
+  width: 1px;
+  height: 24px;
+  background: linear-gradient(180deg, transparent, var(--border), transparent);
+  flex-shrink: 0;
+}
+
+/* ── İkon butonu ── */
+.hud-icon-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 46px;
+  height: 40px;
+  padding: 0 8px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--cyan-dim);
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+  clip-path: polygon(6px 0%, 100% 0%, calc(100% - 6px) 100%, 0% 100%);
+}
+
+.hud-icon-btn__glyph { font-size: 17px; line-height: 1; filter: saturate(0.85); }
+
+.hud-icon-btn__label {
+  font-family: var(--font-hud);
+  font-size: 6.5px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.hud-icon-btn:hover {
+  color: var(--cyan);
+  background: var(--cyan-faint);
+  border-color: var(--border);
+}
+.hud-icon-btn:hover .hud-icon-btn__glyph { filter: saturate(1.2) drop-shadow(0 0 5px var(--cyan-glow)); }
+.hud-icon-btn:active { transform: scale(0.95); }
+
+.hud-icon-btn--active {
+  color: var(--cyan);
+  background: rgba(0,229,255,0.12);
+  border-color: var(--cyan);
+  box-shadow: inset 0 0 12px var(--cyan-faint);
+}
+.hud-icon-btn--active .hud-icon-btn__glyph { filter: saturate(1.3) drop-shadow(0 0 6px var(--cyan-glow)); }
+
+.hud-icon-btn--alert { color: var(--orange); animation: alert-blink 1.6s ease-in-out infinite; }
+
+/* Butonun köşesinde küçük sayaç rozeti */
+.hud-icon-btn__badge {
+  position: absolute;
+  top: 2px; right: 2px;
+  min-width: 13px;
+  padding: 0 3px;
+  font-family: var(--font-hud);
+  font-size: 7px;
+  line-height: 12px;
+  text-align: center;
+  color: var(--bg-void);
+  background: var(--cyan);
+  border-radius: 6px;
+}
+.hud-icon-btn__badge--warn { background: var(--orange); }
+
+/* ── Açılır tepsi ── */
+.hud-tray {
+  position: absolute;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 12px 40px rgba(0,0,0,0.55), inset 0 0 40px rgba(0,0,0,0.25);
+  pointer-events: all;
+  z-index: 30;
+}
+
+.hud-tray::before,
+.hud-tray::after {
+  content: '';
+  position: absolute;
+  width: 12px; height: 12px;
+  border-color: var(--cyan);
+  border-style: solid;
+}
+.hud-tray::before { top: -1px; left: -1px; border-width: 2px 0 0 2px; }
+.hud-tray::after  { bottom: -1px; right: -1px; border-width: 0 2px 2px 0; }
+
+.hud-tray--top    { top: 46px; }
+.hud-tray--bottom { bottom: 58px; }
+
+.hud-tray__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border);
+  background: linear-gradient(90deg, var(--cyan-faint), transparent);
+}
+
+.hud-tray__title {
+  font-family: var(--font-hud);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 2.5px;
+  text-transform: uppercase;
+  color: var(--cyan);
+}
+
+.hud-tray__close {
+  margin-left: auto;
+  background: none;
+  border: none;
+  color: var(--text-dim);
+  font-size: 13px;
+  cursor: pointer;
+  padding: 0 2px;
+  line-height: 1;
+}
+.hud-tray__close:hover { color: var(--red); }
+
+.hud-tray__body {
+  padding: 12px;
+  max-height: calc(100vh - 190px);
+  overflow-y: auto;
+}
+
+/* ── İpucu balonu ── */
+.hud-tip {
+  position: fixed;
+  z-index: 400;
+  padding: 6px 9px;
+  background: rgba(1, 12, 22, 0.96);
+  border: 1px solid var(--border);
+  pointer-events: none;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(0,0,0,0.5);
+}
+
+.hud-tip__title {
+  font-family: var(--font-hud);
+  font-size: 8px;
+  letter-spacing: 1.4px;
+  color: var(--cyan);
+  text-transform: uppercase;
+}
+
+.hud-tip__row {
+  font-family: var(--font-hud);
+  font-size: 9px;
+  color: var(--text-primary);
+  margin-top: 3px;
+}
+
+.hud-tip__hint {
+  font-family: var(--font-hud);
+  font-size: 6.5px;
+  letter-spacing: 1px;
+  color: var(--text-dim);
+  margin-top: 4px;
+  text-transform: uppercase;
+}
+
+/* ── Tepsi açılış geçişleri ── */
+.tray-down-enter-active, .tray-down-leave-active,
+.tray-up-enter-active,   .tray-up-leave-active { transition: opacity 0.18s ease, transform 0.18s ease; }
+.tray-down-enter-from, .tray-down-leave-to { opacity: 0; transform: translateY(-10px); }
+.tray-up-enter-from,   .tray-up-leave-to   { opacity: 0; transform: translateY(10px); }
 
 /* ── Transitions ── */
 .fade-enter-active, .fade-leave-active { transition: opacity 0.3s ease; }

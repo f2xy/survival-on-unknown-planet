@@ -1,6 +1,6 @@
 <template>
   <div class="game-canvas-wrapper">
-    <canvas ref="canvas" class="game-canvas" />
+    <canvas ref="canvas" class="game-canvas" :style="{ cursor: cursorStyle }" />
 
     <!-- Deploy modu banner -->
     <transition name="slide-up">
@@ -8,6 +8,13 @@
         <span class="ping-dot ping-dot--orange" />
         <span class="hud-label">HEDEF SEÇ — Bir kaynak noktasına tıklayın</span>
         <button class="hud-btn hud-btn--danger deploy-cancel" @click="gameStore.cancelDeploy">İPTAL</button>
+      </div>
+    </transition>
+
+    <!-- Zoom göstergesi -->
+    <transition name="fade-zoom">
+      <div v-if="showZoomHint" class="zoom-indicator hud-label">
+        {{ Math.round(zoomLevel * 100) }}%
       </div>
     </transition>
   </div>
@@ -20,9 +27,12 @@ import { useWorldStore }     from '@/stores/worldStore.js'
 import { useBaseStore }      from '@/stores/baseStore.js'
 import { useRoverStore }     from '@/stores/roverStore.js'
 import { useInventoryStore } from '@/stores/inventoryStore.js'
-import { GameLoop }   from '@/game/engine/GameLoop.js'
-import { Renderer }   from '@/game/engine/Renderer.js'
+import { GameLoop }    from '@/game/engine/GameLoop.js'
+import { Renderer }    from '@/game/engine/Renderer.js'
 import { InputHandler } from '@/game/engine/InputHandler.js'
+import { cameraState } from '@/game/engine/CameraState.js'
+import { ROVER_STATUS } from '@/game/systems/RoverSystem.js'
+import { useUiStore, PANEL } from '@/stores/uiStore.js'
 
 const canvas      = ref(null)
 const gameStore   = useGameStore()
@@ -30,19 +40,78 @@ const worldStore  = useWorldStore()
 const baseStore   = useBaseStore()
 const roverStore  = useRoverStore()
 const inventoryStore = useInventoryStore()
+const ui             = useUiStore()
 
 let loop     = null
 let renderer = null
 let input    = null
 let saveInterval = null
 
+// Hover durumu (reaktif değil — her frame güncellenir)
+let hoveredBuildingId = null
+let hoveredNodeId     = null
+
+// İmleç ve zoom göstergesi
+const cursorStyle = ref('default')
+const zoomLevel   = ref(1.0)
+const showZoomHint = ref(false)
+let zoomHintTimeout = null
+
+function flashZoomHint(zoom) {
+  zoomLevel.value = zoom
+  showZoomHint.value = true
+  clearTimeout(zoomHintTimeout)
+  zoomHintTimeout = setTimeout(() => { showZoomHint.value = false }, 1200)
+}
+
 // ── Güncelleme mantığı ──
 function update(delta) {
-  if (gameStore.isPaused || gameStore.isInMenu) return
+  if (gameStore.isInMenu) return
 
-  // Kamera pan
+  // ── Kamera — duraklamada da aktif ──
+
+  // Hover tespiti (her frame)
+  const mx = input.mouse.x
+  const my = input.mouse.y
+  if (!gameStore.isPaused && !gameStore.isInMenu) {
+    const hNode = renderer.findNodeAtScreen(mx, my, worldStore.getNodeList())
+    hoveredNodeId     = hNode?.id ?? null
+    const hBuilding   = hoveredNodeId ? null : renderer.findBuildingAtScreen(mx, my, baseStore.buildings)
+    hoveredBuildingId = hBuilding?.id ?? null
+  } else {
+    hoveredNodeId = null; hoveredBuildingId = null
+  }
+
+  // İmleç stili
+  cursorStyle.value = input.isDragging ? 'grabbing'
+    : gameStore.isDeploy             ? 'cell'
+    : (hoveredNodeId || hoveredBuildingId) ? 'pointer'
+    : 'default'
+
+  // Minimap navigasyon talebi
+  if (cameraState.navigateTo) {
+    renderer.centerOn(cameraState.navigateTo.tx, cameraState.navigateTo.ty)
+    cameraState.navigateTo = null
+  }
+
+  // Fare sürükleme pan (sağ/orta tık)
+  const { dx: ddx, dy: ddy } = input.consumeDragDelta()
+  if (ddx !== 0 || ddy !== 0) renderer.pan(ddx / renderer.zoom, ddy / renderer.zoom)
+
+  // Fare tekerleği zoom
+  const wheel = input.consumeWheelDelta()
+  if (wheel !== 0) {
+    renderer.applyZoom(wheel, input.mouse.x, input.mouse.y)
+    flashZoomHint(renderer.zoom)
+  }
+
+  // Klavye / kenar kaydırma pan (hız zoom'a göre sabitlenir)
   const { dx, dy } = input.cameraDelta
-  if (dx !== 0 || dy !== 0) renderer.pan(dx * delta, dy * delta)
+  if (dx !== 0 || dy !== 0) renderer.pan(dx * delta / renderer.zoom, dy * delta / renderer.zoom)
+
+  if (gameStore.isPaused) return
+
+  // ── Oyun mantığı ──
 
   // Bina inşaat ilerlemesi
   baseStore.updateConstruction(delta)
@@ -78,31 +147,84 @@ function update(delta) {
   }
 }
 
+// ── Rover ekran pozisyonları ──
+// Boşta roverlar üste üste binmesin diye küçük ofsetler
+const IDLE_OFFSETS = [
+  { dx:  0.6, dy: -0.6 }, { dx: -0.6, dy:  0.6 },
+  { dx:  0.6, dy:  0.6 }, { dx: -0.6, dy: -0.6 },
+  { dx:  0.0, dy: -0.8 }, { dx:  0.0, dy:  0.8 },
+]
+
+function computeRoverPositions() {
+  const { tx: bx, ty: by } = baseStore.getCorePosition()
+  const nodes = worldStore.resourceNodes
+  let idleIdx = 0
+
+  return roverStore.rovers.map(rover => {
+    if (rover.status === ROVER_STATUS.DESTROYED || rover.status === ROVER_STATUS.BUILDING) {
+      return { tx: bx, ty: by }
+    }
+
+    // Görev yok veya üste konuşlanmış
+    if (!rover.mission ||
+        rover.status === ROVER_STATUS.IDLE ||
+        rover.status === ROVER_STATUS.DAMAGED) {
+      const off = IDLE_OFFSETS[idleIdx++ % IDLE_OFFSETS.length]
+      return { tx: bx + off.dx, ty: by + off.dy }
+    }
+
+    const node = nodes[rover.mission.nodeId]
+    if (!node) return { tx: bx, ty: by }
+
+    const t = rover.mission.travelProgress / 100
+
+    if (rover.status === ROVER_STATUS.DEPLOYING) {
+      return { tx: bx + (node.tx - bx) * t, ty: by + (node.ty - by) * t }
+    }
+    if (rover.status === ROVER_STATUS.COLLECTING) {
+      return { tx: node.tx, ty: node.ty }
+    }
+    if (rover.status === ROVER_STATUS.RETURNING) {
+      return { tx: node.tx + (bx - node.tx) * t, ty: node.ty + (by - node.ty) * t }
+    }
+
+    return { tx: bx, ty: by }
+  })
+}
+
 // ── Render mantığı ──
 function render(delta, tick) {
   if (!renderer || !worldStore.map) return
 
+  const nodes    = worldStore.getNodeList()
+  const darkness = worldStore.darknessLevel
+  const phase    = worldStore.currentPhase?.key ?? 'DAY'
+
   renderer.clear()
   renderer.drawMap(worldStore.map, tick)
-  renderer.drawResourceNodes(worldStore.getNodeList(), tick, gameStore.isDeploy)
+  renderer.drawResourceNodes(nodes, tick, gameStore.isDeploy, hoveredNodeId)
   renderer.drawConnections(baseStore.buildings, baseStore.connections, tick)
-  renderer.drawBuildings(baseStore.buildings, baseStore.connectedIds, tick)
-  renderer.drawNightOverlay(worldStore.darknessLevel)
+  renderer.drawBuildings(baseStore.buildings, baseStore.connectedIds, tick, baseStore.selectedBuilding?.id ?? null, hoveredBuildingId)
+  renderer.drawRovers(roverStore.rovers, computeRoverPositions(), tick)
+  renderer.drawGrade(darkness, phase)
+  renderer.drawLights(baseStore.buildings, baseStore.connectedIds, nodes, darkness)
+  renderer.drawFog(darkness, phase)
 }
 
 // ── Klavye kısayolları ──
 function handleKey(e) {
   if (gameStore.isInMenu) return
   if (e.code === 'Escape') {
-    if (gameStore.isDeploy)  gameStore.cancelDeploy()
-    else if (gameStore.isBuild) gameStore.resume()
+    if (gameStore.isDeploy)      gameStore.cancelDeploy()
+    else if (ui.openPanel)       ui.close()
     else if (gameStore.isPaused) gameStore.resume()
     else gameStore.pause()
   }
-  if (e.code === 'KeyB' && gameStore.isPlaying) gameStore.openBuild()
+  if (e.code === 'KeyB' && gameStore.isPlaying) ui.toggle(PANEL.BUILD)
+  if (e.code === 'KeyM' && gameStore.isPlaying) ui.toggle(PANEL.MAP)
+  if (e.code === 'KeyR' && gameStore.isPlaying) ui.toggle(PANEL.ROVERS)
   if (e.code === 'F5')  { e.preventDefault(); gameStore.saveGame() }
   if (e.code === 'Home' && renderer) {
-    // Üsse dön
     const pos = baseStore.getCorePosition()
     renderer.centerOn(pos.tx, pos.ty)
   }
@@ -117,7 +239,6 @@ onMounted(() => {
   renderer = new Renderer(canvas.value)
   resizeCanvas()
 
-  // Başlangıç kamera konumu — core binaya odaklan
   const pos = baseStore.getCorePosition()
   renderer.centerOn(pos.tx, pos.ty)
 
@@ -141,10 +262,10 @@ onUnmounted(() => {
   input?.detach()
   window.removeEventListener('keydown', handleKey)
   window.removeEventListener('resize',  resizeCanvas)
+  clearTimeout(zoomHintTimeout)
   if (saveInterval) clearInterval(saveInterval)
 })
 
-// Core pozisyonu değişince kamerayı güncelle (yeni oyun başlangıcı)
 watch(() => baseStore.buildings.length, (len) => {
   if (len > 0 && renderer) {
     const pos = baseStore.getCorePosition()
@@ -169,7 +290,6 @@ watch(() => gameStore.state, (s) => {
   display: block;
   width: 100%;
   height: 100%;
-  cursor: crosshair;
 }
 
 .deploy-banner {
@@ -197,4 +317,23 @@ watch(() => gameStore.state, (s) => {
   padding: 4px 12px;
   font-size: 9px;
 }
+
+/* Zoom göstergesi */
+.zoom-indicator {
+  position: absolute;
+  bottom: 80px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 12px;
+  background: rgba(0,10,20,0.75);
+  border: 1px solid var(--border);
+  font-size: 11px;
+  letter-spacing: 2px;
+  pointer-events: none;
+}
+
+.fade-zoom-enter-active,
+.fade-zoom-leave-active { transition: opacity 0.2s; }
+.fade-zoom-enter-from,
+.fade-zoom-leave-to     { opacity: 0; }
 </style>

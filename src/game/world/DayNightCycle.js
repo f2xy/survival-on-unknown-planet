@@ -16,6 +16,10 @@ export const CYCLE_PHASES = {
   LATE:  { name: 'Gece Yarısı',    start: 0.88, end: 1.00 },
 }
 
+const PHASE_OBJECTS = Object.fromEntries(
+  Object.entries(CYCLE_PHASES).map(([key, ph]) => [key, Object.freeze({ key, ...ph })])
+)
+
 export class DayNightCycle {
   /**
    * @param {object} [planetThermal] - PlanetGenerator'dan gelen thermal nesnesi
@@ -52,13 +56,16 @@ export class DayNightCycle {
     return this.elapsed / this.dayLengthSec
   }
 
-  /** Mevcut faz */
+  /**
+   * Mevcut faz. Aynı faz için hep aynı nesne döner — her karede yeni nesne
+   * üretmek Vue tarafında gereksiz yeniden render tetikliyordu.
+   */
   get phase() {
     const p = this.progress
     for (const [key, ph] of Object.entries(CYCLE_PHASES)) {
-      if (p >= ph.start && p < ph.end) return { key, ...ph }
+      if (p >= ph.start && p < ph.end) return PHASE_OBJECTS[key]
     }
-    return { key: 'DAY', ...CYCLE_PHASES.DAY }
+    return PHASE_OBJECTS.DAY
   }
 
   /**

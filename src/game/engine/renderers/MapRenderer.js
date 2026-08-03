@@ -1,67 +1,100 @@
 /**
  * Harita (tile) render sistemi
- * İzometrik tile'ları ve tehlike glow efektlerini çizer
+ * Ön-pişirilmiş arazi katmanını çizer, üstüne canlı sıvı animasyonlarını bindirir
  */
 
 import { ISO } from '../../utils/IsometricUtils.js'
 import { TILE } from '../../world/TileTypes.js'
 import { lerpColor, drawGlow } from './ColorUtils.js'
-
-const TILE_TOP  = { 0:'#020810',1:'#0d2137',2:'#1a2a1a',3:'#12502a',4:'#3d2a10',5:'#0e3350',6:'#262e34',7:'#0d3d55',8:'#4a1500',9:'#1a3a00',10:'#3a2828' }
-const TILE_SIDE = { 0:'#020810',1:'#0a1a2a',2:'#0f1a0f',3:'#0b3318',4:'#2a1c08',5:'#092238',6:'#1c2226',7:'#0a2a3a',8:'#3a1000',9:'#102800',10:'#2a1a1a' }
+import { bakeTerrain, tileElevAt } from './TerrainBaker.js'
 
 const hw = ISO.TILE_W / 2
 const hh = ISO.TILE_H / 2
 
 export class MapRenderer {
   constructor(ctx) {
-    this.ctx = ctx
+    this.ctx     = ctx
+    this._baked  = null
+    this._bakeId = null
   }
 
-  draw(map, camera, visibleRange, animTick = 0) {
+  _terrain(map) {
+    if (this._bakeId !== map) {
+      this._baked  = bakeTerrain(map)
+      this._bakeId = map
+    }
+    return this._baked
+  }
+
+  draw(map, camera, visibleRange, animTick = 0, view = null) {
     const { ctx } = this
-    const wallH = 10
+    const t = this._terrain(map)
+
+    const dx = camera.x - t.ox
+    const dy = camera.y - t.oy
+
+    // Yalnız ekranda görünen dilimi kopyala — dev bake canvas'ı her kare taşınmasın
+    let sx0, sy0, sx1, sy1
+    if (view) {
+      sx0 = view.x0 - dx; sy0 = view.y0 - dy
+      sx1 = view.x1 - dx; sy1 = view.y1 - dy
+    } else {
+      const { x0, y0, x1, y1 } = visibleRange
+      sx0 = (x0 - y1) * hw + t.ox - hw
+      sy0 = (x0 + y0) * hh + t.oy - hh - t.maxElev
+      sx1 = (x1 - y0) * hw + t.ox + hw
+      sy1 = (x1 + y1) * hh + t.oy + hh + t.skirt
+    }
+
+    sx0 = Math.max(0, Math.floor(sx0)); sy0 = Math.max(0, Math.floor(sy0))
+    sx1 = Math.min(t.canvas.width,  Math.ceil(sx1))
+    sy1 = Math.min(t.canvas.height, Math.ceil(sy1))
+
+    const sw = sx1 - sx0, sh = sy1 - sy0
+    if (sw > 0 && sh > 0) {
+      ctx.drawImage(t.canvas, sx0, sy0, sw, sh, sx0 + dx, sy0 + dy, sw, sh)
+    }
+
+    this._drawLiquids(map, camera, visibleRange, animTick)
+  }
+
+  /** Su / lav / toksik havuz — bake edilemeyen animasyonlu yüzeyler */
+  _drawLiquids(map, camera, visibleRange, animTick) {
+    const { ctx } = this
 
     for (let y = visibleRange.y0; y <= visibleRange.y1; y++) {
       for (let x = visibleRange.x0; x <= visibleRange.x1; x++) {
         const id = map.tiles[y][x]
+        if (id !== TILE.WATER.id && id !== TILE.LAVA.id && id !== TILE.TOXIC_POOL.id) continue
+
         const sc = ISO.toScreen(x, y, camera.x, camera.y)
-        let topColor = TILE_TOP[id] ?? '#111'
-        if (id === TILE.WATER.id) topColor = lerpColor('#0a2a3a', '#0d3d55', (Math.sin(animTick * 0.04) + 1) / 2)
-        if (id === TILE.LAVA.id)  topColor = lerpColor('#4a1500', '#7a2000', (Math.sin(animTick * 0.07) + 1) / 2)
+        const cy = sc.y - tileElevAt(map, x, y)
 
-        // Üst yüz
-        ctx.fillStyle = topColor
-        ctx.beginPath()
-        ctx.moveTo(sc.x,      sc.y - hh)
-        ctx.lineTo(sc.x + hw, sc.y)
-        ctx.lineTo(sc.x,      sc.y + hh)
-        ctx.lineTo(sc.x - hw, sc.y)
-        ctx.closePath()
-        ctx.fill()
-
-        // Duvarlar
-        if (id !== 0) {
-          const sid = TILE_SIDE[id] ?? '#0a0a0a'
-          ctx.fillStyle = sid
-          ctx.beginPath()
-          ctx.moveTo(sc.x - hw, sc.y); ctx.lineTo(sc.x, sc.y + hh)
-          ctx.lineTo(sc.x, sc.y + hh + wallH); ctx.lineTo(sc.x - hw, sc.y + wallH)
-          ctx.closePath(); ctx.fill()
-
-          const darkerSid = 'rgb(' +
-            (parseInt(sid.slice(1,3),16)*0.7|0) + ',' +
-            (parseInt(sid.slice(3,5),16)*0.7|0) + ',' +
-            (parseInt(sid.slice(5,7),16)*0.7|0) + ')'
-          ctx.fillStyle = darkerSid
-          ctx.beginPath()
-          ctx.moveTo(sc.x, sc.y + hh); ctx.lineTo(sc.x + hw, sc.y)
-          ctx.lineTo(sc.x + hw, sc.y + wallH); ctx.lineTo(sc.x, sc.y + hh + wallH)
-          ctx.closePath(); ctx.fill()
+        const wave = (Math.sin(animTick * 0.045 + (x + y) * 0.7) + 1) / 2
+        let color, alpha
+        if (id === TILE.WATER.id) {
+          color = lerpColor('#16293a', '#27506e', wave); alpha = 0.55
+        } else if (id === TILE.LAVA.id) {
+          color = lerpColor('#4a2118', '#9c3a10', wave); alpha = 0.75
+        } else {
+          color = lerpColor('#2b3b25', '#456b2c', wave); alpha = 0.5
         }
 
-        if (id === TILE.LAVA.id)       drawGlow(ctx, sc.x, sc.y + hh/2, '#ff4400', 0.2  + Math.sin(animTick*0.05)*0.12, 30)
-        if (id === TILE.TOXIC_POOL.id) drawGlow(ctx, sc.x, sc.y + hh/2, '#00ff44', 0.12 + Math.sin(animTick*0.03)*0.06, 24)
+        ctx.globalAlpha = alpha
+        ctx.fillStyle   = color
+        ctx.beginPath()
+        ctx.moveTo(sc.x,      cy - hh)
+        ctx.lineTo(sc.x + hw, cy)
+        ctx.lineTo(sc.x,      cy + hh)
+        ctx.lineTo(sc.x - hw, cy)
+        ctx.closePath(); ctx.fill()
+        ctx.globalAlpha = 1
+
+        if (id === TILE.LAVA.id) {
+          drawGlow(ctx, sc.x, cy, '#ff5a1e', 0.30 + wave * 0.20, 34)
+        } else if (id === TILE.TOXIC_POOL.id) {
+          drawGlow(ctx, sc.x, cy, '#6bff44', 0.14 + wave * 0.08, 26)
+        }
       }
     }
   }

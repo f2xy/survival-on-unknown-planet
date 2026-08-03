@@ -66,9 +66,10 @@ const isConnected = computed(() => props.building ? baseStore.connectedIds.has(p
 <style scoped>
 .building-info-panel {
   position: absolute;
-  bottom: 60px;
+  bottom: 70px;
   left: 50%;
   transform: translateX(-50%);
+  pointer-events: all;
   min-width: 240px;
   max-width: 300px;
   z-index: 100;

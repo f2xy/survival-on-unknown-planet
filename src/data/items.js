@@ -100,8 +100,29 @@ export const ITEMS = {
   },
 }
 
+/** HUD göstergelerinde kullanılan item renkleri */
+export const ITEM_COLORS = {
+  scrap_metal:     '#b0b8c0',
+  crystal_shard:   '#00aaff',
+  alien_plant:     '#00cc44',
+  alien_crystal:   '#aa44ff',
+  rock:            '#9aa0a6',
+  water_filter:    '#4fc3f7',
+  alien_ration:    '#ffb74d',
+  oxygen_canister: '#80deea',
+  med_kit:         '#ff5c7a',
+  pickaxe:         '#c0a080',
+  plasma_shard:    '#ffd600',
+}
+
 /** Item ID'ye göre ikon döndürür */
 export function getItemIcon(id) { return ITEMS[id]?.icon ?? '?' }
 
 /** Item ID'ye göre isim döndürür */
 export function getItemName(id) { return ITEMS[id]?.name ?? id }
+
+/** Item ID'ye göre HUD rengi döndürür */
+export function getItemColor(id) { return ITEM_COLORS[id] ?? '#00e5ff' }
+
+/** Item'ın yığın kapasitesi — bar göstergelerinin referansı */
+export function getItemMaxStack(id) { return ITEMS[id]?.maxStack ?? 50 }

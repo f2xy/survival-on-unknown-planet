@@ -39,6 +39,8 @@ export class MapGenerator {
       }
     }
 
+    this._smooth(tiles)
+
     // Çökme alanı (spawn noktası) merkeze yerleştir
     const cx = MAP_SIZE / 2 | 0
     const cy = MAP_SIZE / 2 | 0
@@ -59,6 +61,34 @@ export class MapGenerator {
       tiles,
       spawnX:  cx,
       spawnY:  cy,
+    }
+  }
+
+  /**
+   * İzole tek tile'ları komşu çoğunluğuna eritir.
+   * Noise doğrudan kullanıldığında arazi "serpiştirilmiş" görünür; bu geçiş
+   * aynı türden tile'ları okunabilir lekeler halinde toplar.
+   */
+  _smooth(tiles, passes = 2) {
+    for (let p = 0; p < passes; p++) {
+      const src = tiles.map(row => row.slice())
+      for (let y = 1; y < MAP_SIZE - 1; y++) {
+        for (let x = 1; x < MAP_SIZE - 1; x++) {
+          const self = src[y][x]
+          const counts = {}
+          let bestId = self, bestN = 0, selfN = 0
+          for (let dy = -1; dy <= 1; dy++) {
+            for (let dx = -1; dx <= 1; dx++) {
+              if (dx === 0 && dy === 0) continue
+              const id = src[y + dy][x + dx]
+              counts[id] = (counts[id] ?? 0) + 1
+              if (id === self) selfN++
+              if (counts[id] > bestN) { bestN = counts[id]; bestId = id }
+            }
+          }
+          if (selfN <= 2) tiles[y][x] = bestId
+        }
+      }
     }
   }
 

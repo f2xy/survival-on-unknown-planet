@@ -1,81 +1,74 @@
 <template>
   <div class="game-hud">
-
-    <!-- ── Sol panel: Üs durumu ── -->
-    <div class="hud-panel hud-base">
-      <div class="hud-label panel-title">
-        <span class="ping-dot" />
-        ÜS KONTROL
-      </div>
-      <div class="hud-divider" />
-
-      <PowerPanel />
-      <StoragePanel />
-      <ComputerPanel />
-
-      <div class="hud-divider" />
-      <button class="hud-btn build-btn" @click="gameStore.openBuild">
-        + BİNA İNŞA ET
-      </button>
-    </div>
-
-    <!-- ── Sağ panel: Rover filosu ── -->
-    <RoverFleetPanel
-      v-model:selectedRover="selectedRover"
-      @openBuildRover="showBuildRover = true"
-    />
-
-    <!-- ── Gezegen Bilgi Paneli ── -->
-    <PlanetInfoPanel />
-
-    <!-- ── Alt bilgi çubuğu ── -->
+    <TopBar v-model:tab="systemTab" />
     <BottomBar />
 
-    <!-- ── Bildirimler ── -->
+    <!-- Üst bardan açılan bilgi panelleri -->
+    <transition name="tray-down">
+      <SystemPanel v-if="ui.isOpen(PANEL.PLANET)" v-model:tab="systemTab" />
+    </transition>
+    <transition name="tray-down">
+      <ResourcePanel v-if="ui.isOpen(PANEL.RESOURCE)" />
+    </transition>
+
+    <!-- Alt bardan açılan eylem tepsileri -->
+    <transition name="tray-up">
+      <BuildTray v-if="ui.isOpen(PANEL.BUILD)" />
+    </transition>
+    <transition name="tray-up">
+      <BasePanel v-if="ui.isOpen(PANEL.BASE)" />
+    </transition>
+    <transition name="tray-up">
+      <RoverTray
+        v-if="ui.isOpen(PANEL.ROVERS)"
+        v-model:selectedRover="selectedRover"
+        @openBuildRover="showBuildRover = true"
+      />
+    </transition>
+    <transition name="tray-up">
+      <MinimapPanel v-if="ui.isOpen(PANEL.MAP)" />
+    </transition>
+
+    <!-- Seçim detayları -->
+    <RoverInfoPanel :rover="selectedRover" @close="selectedRover = null" />
+    <BuildingInfoPanel :building="baseStore.selectedBuilding" @close="baseStore.selectedBuilding = null" />
+
     <NotificationList />
 
-    <!-- ── Rover üretim overlay ── -->
-    <RoverBuildDialog
-      :visible="showBuildRover"
-      @close="showBuildRover = false"
-    />
-
-    <!-- ── Rover Bilgi Paneli ── -->
-    <RoverInfoPanel
-      :rover="selectedRover"
-      @close="selectedRover = null"
-    />
-
-    <!-- ── Bina Bilgi Paneli ── -->
-    <BuildingInfoPanel
-      :building="baseStore.selectedBuilding"
-      @close="baseStore.selectedBuilding = null"
-    />
-
+    <RoverBuildDialog :visible="showBuildRover" @close="showBuildRover = false" />
   </div>
 </template>
 
 <script setup>
-import { ref } from 'vue'
-import { useGameStore } from '@/stores/gameStore.js'
-import { useBaseStore } from '@/stores/baseStore.js'
+import { ref, watch } from 'vue'
+import { useBaseStore }      from '@/stores/baseStore.js'
+import { useUiStore, PANEL } from '@/stores/uiStore.js'
 
-import PowerPanel       from '@/components/hud/PowerPanel.vue'
-import StoragePanel     from '@/components/hud/StoragePanel.vue'
-import ComputerPanel    from '@/components/hud/ComputerPanel.vue'
-import RoverFleetPanel  from '@/components/hud/RoverFleetPanel.vue'
-import RoverInfoPanel   from '@/components/hud/RoverInfoPanel.vue'
+import TopBar        from '@/components/hud/TopBar.vue'
+import BottomBar     from '@/components/hud/BottomBar.vue'
+import SystemPanel   from '@/components/hud/panels/SystemPanel.vue'
+import ResourcePanel from '@/components/hud/panels/ResourcePanel.vue'
+import BuildTray     from '@/components/hud/panels/BuildTray.vue'
+import BasePanel     from '@/components/hud/panels/BasePanel.vue'
+import RoverTray     from '@/components/hud/panels/RoverTray.vue'
+import MinimapPanel  from '@/components/hud/MinimapPanel.vue'
+
+import RoverInfoPanel    from '@/components/hud/RoverInfoPanel.vue'
 import BuildingInfoPanel from '@/components/hud/BuildingInfoPanel.vue'
-import BottomBar        from '@/components/hud/BottomBar.vue'
-import NotificationList from '@/components/hud/NotificationList.vue'
-import RoverBuildDialog from '@/components/hud/RoverBuildDialog.vue'
-import PlanetInfoPanel from '@/components/hud/PlanetInfoPanel.vue'
+import NotificationList  from '@/components/hud/NotificationList.vue'
+import RoverBuildDialog  from '@/components/hud/RoverBuildDialog.vue'
 
-const gameStore = useGameStore()
 const baseStore = useBaseStore()
+const ui        = useUiStore()
 
+const systemTab     = ref('planet')
 const showBuildRover = ref(false)
 const selectedRover  = ref(null)
+
+// Rover tepsisi kapanınca detay panelini de kapat
+watch(() => ui.openPanel, (p) => {
+  if (p !== PANEL.ROVERS) selectedRover.value = null
+})
 </script>
 
 <style scoped>
@@ -84,21 +77,5 @@ const selectedRover  = ref(null)
   inset: 0;
   pointer-events: none;
   z-index: 100;
-}
-
-.hud-base {
-  position: absolute;
-  top: 12px; left: 12px;
-  width: 210px;
-  padding: 12px;
-  pointer-events: all;
-}
-
-.panel-title {
-  display: flex; align-items: center; gap: 6px; margin-bottom: 6px;
-}
-
-.build-btn {
-  width: 100%; padding: 8px; font-size: 9px; margin-top: 4px;
 }
 </style>
